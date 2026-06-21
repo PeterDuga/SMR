@@ -1,0 +1,276 @@
+@page "/booking"
+@inject IMediator Mediator
+@using SMR.Application.Common.Exceptions
+@using SMR.Application.Features.Bookings
+@using SMR.Application.Features.Garages
+@using SMR.Application.Features.ServiceTypes
+
+<PageTitle>Book an Appointment</PageTitle>
+
+<h1>Book an Appointment</h1>
+<p class="text-muted">Pick a service and a slot in the next 7 days. The first available mechanic is assigned automatically.</p>
+
+@if (_bookingResult is not null)
+{
+    <div class="card confirmation-card p-4 mt-3" style="max-width: 36rem;">
+        <h3><i class="fa-solid fa-circle-check text-success me-2"></i>Booking confirmed!</h3>
+        <p class="mb-1">Reference number:</p>
+        <h2 class="mb-3">@_bookingResult.ReferenceNumber</h2>
+        <dl class="row mb-0">
+            <dt class="col-sm-4">Garage</dt><dd class="col-sm-8">@_bookingResult.GarageName</dd>
+            <dt class="col-sm-4">Mechanic</dt><dd class="col-sm-8">@_bookingResult.MechanicName</dd>
+            <dt class="col-sm-4">When</dt><dd class="col-sm-8">@_bookingResult.StartDate.ToString("dddd dd MMM, HH:mm") - @_bookingResult.EndDate.ToString("HH:mm")</dd>
+        </dl>
+        <button class="btn btn-primary mt-3" style="width: fit-content;" @onclick="StartOver">Book another appointment</button>
+    </div>
+}
+else
+{
+    <div class="row g-4">
+        <div class="col-lg-7">
+            <div class="card p-3 mb-3">
+                <h5>1. Choose a service</h5>
+                <div class="row g-2">
+                    <div class="col-sm-6">
+                        <label class="form-label mb-1">Service type</label>
+                        <select class="form-select" @bind="_selectedServiceTypeId">
+                            <option value="">Select...</option>
+                            @foreach (var s in _serviceTypes ?? Enumerable.Empty<ServiceTypeDto>())
+                            {
+                                <option value="@s.Id">@s.Name (@s.DurationMinutes min)</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-sm-6">
+                        <label class="form-label mb-1">Garage</label>
+                        <select class="form-select" @bind="_selectedGarageId">
+                            <option value="">Any garage</option>
+                            @foreach (var g in _garages ?? Enumerable.Empty<GarageDto>())
+                            {
+                                <option value="@g.Id">@g.Name</option>
+                            }
+                        </select>
+                    </div>
+                </div>
+                <button class="btn btn-primary mt-3" style="width: fit-content;" disabled="@(string.IsNullOrEmpty(_selectedServiceTypeId))" @onclick="LoadSlotsAsync">
+                    <i class="fa-solid fa-magnifying-glass me-1"></i> Find available slots
+                </button>
+            </div>
+
+            @if (_slotsError is not null)
+            {
+                <div class="alert alert-warning">@_slotsError</div>
+            }
+
+            @if (_slotsByDay is not null)
+            {
+                <div class="card p-3">
+                    <h5>2. Pick a slot</h5>
+                    @if (_slotsByDay.Count == 0)
+                    {
+                        <p class="text-muted mb-0">No free slots in the next 7 days for that service. Try another garage or service type.</p>
+                    }
+                    else
+                    {
+                        @foreach (var day in _slotsByDay)
+                        {
+                            <div class="mb-2">
+                                <div class="fw-semibold">@day.Key.ToString("dddd dd MMM")</div>
+                                <div class="d-flex flex-wrap">
+                                    @foreach (var slot in day.Value)
+                                    {
+                                        <button type="button"
+                                                class="slot-button @(IsSelected(slot) ? "selected" : "")"
+                                                @onclick="() => SelectSlot(slot)">
+                                            @slot.StartDate.ToString("HH:mm")
+                                            @if (_selectedGarageId == "")
+                                            {
+                                                <div class="small">@slot.GarageName</div>
+                                            }
+                                        </button>
+                                    }
+                                </div>
+                            </div>
+                        }
+                    }
+                </div>
+            }
+        </div>
+
+        <div class="col-lg-5">
+            @if (_selectedSlot is not null)
+            {
+                <div class="card p-3">
+                    <h5>3. Your details</h5>
+                    <p class="text-muted mb-2">
+                        @_selectedSlot.StartDate.ToString("dddd dd MMM, HH:mm") - @_selectedSlot.EndDate.ToString("HH:mm")
+                        at @_selectedSlot.GarageName
+                    </p>
+
+                    @if (_fieldErrors.Count > 0)
+                    {
+                        <div class="alert alert-danger">
+                            <ul class="mb-0">
+                                @foreach (var error in _fieldErrors)
+                                {
+                                    <li>@error</li>
+                                }
+                            </ul>
+                        </div>
+                    }
+
+                    <EditForm Model="_form" OnValidSubmit="SubmitBookingAsync">
+                        <div class="mb-2">
+                            <label class="form-label mb-1">Customer name</label>
+                            <InputText class="form-control" @bind-Value="_form.CustomerName" />
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label mb-1">Phone number</label>
+                            <InputText class="form-control" @bind-Value="_form.CustomerPhone" />
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label mb-1">Vehicle registration</label>
+                            <InputText class="form-control" @bind-Value="_form.VehicleRegistration" />
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label mb-1">Notes / description of issue</label>
+                            <InputTextArea class="form-control" rows="3" @bind-Value="_form.Description" />
+                        </div>
+                        <button class="btn btn-success" type="submit" disabled="@_submitting">
+                            @if (_submitting)
+                            {
+                                <span class="spinner-border spinner-border-sm me-1"></span>
+                            }
+                            Confirm booking
+                        </button>
+                    </EditForm>
+                </div>
+            }
+            else
+            {
+                <div class="card p-3 text-muted">
+                    Select a slot on the left to enter your details.
+                </div>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    private List<GarageDto>? _garages;
+    private List<ServiceTypeDto>? _serviceTypes;
+    private string _selectedServiceTypeId = "";
+    private string _selectedGarageId = "";
+
+    private SortedDictionary<DateTime, List<SlotDto>>? _slotsByDay;
+    private string? _slotsError;
+    private SlotDto? _selectedSlot;
+
+    private readonly BookingFormModel _form = new();
+    private List<string> _fieldErrors = new();
+    private bool _submitting;
+
+    private BookingResultDto? _bookingResult;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _garages = await Mediator.Send(new GetGaragesQuery());
+        _serviceTypes = await Mediator.Send(new GetServiceTypesQuery(ActiveOnly: true));
+    }
+
+    private async Task LoadSlotsAsync()
+    {
+        _slotsError = null;
+        _selectedSlot = null;
+        _slotsByDay = null;
+
+        if (!int.TryParse(_selectedServiceTypeId, out var serviceTypeId))
+        {
+            return;
+        }
+
+        int? garageId = int.TryParse(_selectedGarageId, out var gId) ? gId : null;
+
+        var today = DateOnly.FromDateTime(DateTime.Now);
+        var slots = await Mediator.Send(new GetAvailableSlotsQuery(serviceTypeId, garageId, today, today.AddDays(6)));
+
+        _slotsByDay = new SortedDictionary<DateTime, List<SlotDto>>();
+        foreach (var slot in slots)
+        {
+            var day = slot.StartDate.Date;
+            if (!_slotsByDay.TryGetValue(day, out var list))
+            {
+                list = new List<SlotDto>();
+                _slotsByDay[day] = list;
+            }
+            list.Add(slot);
+        }
+    }
+
+    private bool IsSelected(SlotDto slot) =>
+        _selectedSlot is not null && _selectedSlot.StartDate == slot.StartDate && _selectedSlot.GarageId == slot.GarageId;
+
+    private void SelectSlot(SlotDto slot)
+    {
+        _selectedSlot = slot;
+        _fieldErrors.Clear();
+    }
+
+    private async Task SubmitBookingAsync()
+    {
+        if (_selectedSlot is null)
+        {
+            return;
+        }
+
+        _fieldErrors.Clear();
+        _submitting = true;
+
+        try
+        {
+            _bookingResult = await Mediator.Send(new CreateBookingCommand(
+                _form.CustomerName,
+                _form.CustomerPhone,
+                _form.VehicleRegistration,
+                _selectedSlot.GarageId,
+                _selectedSlot.ServiceTypeId,
+                _selectedSlot.StartDate,
+                _form.Description));
+        }
+        catch (ValidationException ex)
+        {
+            _fieldErrors = ex.Errors.SelectMany(e => e.Value).ToList();
+        }
+        catch (SlotUnavailableException)
+        {
+            _fieldErrors = new List<string> { "That slot has just been booked by someone else. Please pick another slot below." };
+            _selectedSlot = null;
+            await LoadSlotsAsync();
+        }
+        finally
+        {
+            _submitting = false;
+        }
+    }
+
+    private void StartOver()
+    {
+        _bookingResult = null;
+        _selectedSlot = null;
+        _slotsByDay = null;
+        _selectedServiceTypeId = "";
+        _selectedGarageId = "";
+        _form.CustomerName = "";
+        _form.CustomerPhone = "";
+        _form.VehicleRegistration = "";
+        _form.Description = "";
+    }
+
+    private class BookingFormModel
+    {
+        public string CustomerName { get; set; } = "";
+        public string CustomerPhone { get; set; } = "";
+        public string VehicleRegistration { get; set; } = "";
+        public string Description { get; set; } = "";
+    }
+}

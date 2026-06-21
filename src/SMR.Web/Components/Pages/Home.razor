@@ -1,0 +1,98 @@
+@page "/"
+@inject IMediator Mediator
+@using SMR.Application.Features.Garages
+@using SMR.Application.Features.Reservations
+
+<PageTitle>Home Dashboard</PageTitle>
+
+<h1>Today's Schedule</h1>
+<p class="text-muted">Every mechanic, every garage, at a glance.</p>
+
+@if (_garages is null)
+{
+    <p><em>Loading...</em></p>
+}
+else
+{
+    <div class="row mb-3 g-2 align-items-end">
+        <div class="col-auto">
+            <label class="form-label mb-1">Garage</label>
+            <select class="form-select" @bind="_selectedGarageId" @bind:after="RefreshAsync">
+                <option value="">All garages</option>
+                @foreach (var garage in _garages)
+                {
+                    <option value="@garage.Id">@garage.Name</option>
+                }
+            </select>
+        </div>
+        <div class="col-auto">
+            <button class="btn btn-outline-secondary" @onclick="RefreshAsync">
+                <i class="fa-solid fa-rotate me-1"></i> Refresh
+            </button>
+        </div>
+        <div class="col-auto ms-auto text-muted">
+            @DateTime.Now.ToString("dddd, dd MMMM yyyy")
+        </div>
+    </div>
+
+    @if (_reservations is null)
+    {
+        <p><em>Loading schedule...</em></p>
+    }
+    else if (_reservations.Count == 0)
+    {
+        <div class="alert alert-info">No appointments booked for today@(_selectedGarageId is "" ? "" : " at this garage").</div>
+    }
+    else
+    {
+        <div class="card">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Time</th>
+                            <th>Mechanic</th>
+                            <th>Garage</th>
+                            <th>Customer</th>
+                            <th>Vehicle</th>
+                            <th>Service</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var r in _reservations)
+                        {
+                            <tr>
+                                <td>@r.StartDate.ToString("HH:mm") - @r.EndDate.ToString("HH:mm")</td>
+                                <td>@r.MechanicName</td>
+                                <td>@r.GarageName</td>
+                                <td>@r.CustomerName <span class="text-muted">(@r.CustomerPhone)</span></td>
+                                <td>@r.VehicleRegistration</td>
+                                <td>@r.ServiceTypeName</td>
+                                <td><Shared.StatusBadge StatusName="@r.StatusName" /></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+}
+
+@code {
+    private List<GarageDto>? _garages;
+    private List<ReservationDto>? _reservations;
+    private string _selectedGarageId = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        _garages = await Mediator.Send(new GetGaragesQuery());
+        await RefreshAsync();
+    }
+
+    private async Task RefreshAsync()
+    {
+        int? garageId = int.TryParse(_selectedGarageId, out var id) ? id : null;
+        _reservations = await Mediator.Send(new GetTodayScheduleQuery(garageId));
+    }
+}

@@ -1,0 +1,320 @@
+@page "/admin"
+@inject IMediator Mediator
+@using SMR.Application.Common.Exceptions
+@using SMR.Application.Features.Garages
+@using SMR.Application.Features.Mechanics
+@using SMR.Application.Features.Reservations
+@using SMR.Application.Features.ServiceTypes
+
+<PageTitle>Admin Dashboard</PageTitle>
+
+<h1>Admin Dashboard</h1>
+<p class="text-muted">Browse bookings and manage garages, mechanics and service types. No edit/delete yet - see README "Future work".</p>
+
+<ul class="nav nav-tabs mb-3">
+    <li class="nav-item"><button class="nav-link @(ActiveTab("reservations"))" @onclick='() => _tab = "reservations"'>Reservations</button></li>
+    <li class="nav-item"><button class="nav-link @(ActiveTab("garages"))" @onclick='() => _tab = "garages"'>Garages</button></li>
+    <li class="nav-item"><button class="nav-link @(ActiveTab("mechanics"))" @onclick='() => _tab = "mechanics"'>Mechanics</button></li>
+    <li class="nav-item"><button class="nav-link @(ActiveTab("servicetypes"))" @onclick='() => _tab = "servicetypes"'>Service Types</button></li>
+</ul>
+
+@if (_tab == "reservations")
+{
+    <div class="row g-2 align-items-end mb-3">
+        <div class="col-auto">
+            <label class="form-label mb-1">Garage</label>
+            <select class="form-select" @bind="_filterGarageId">
+                <option value="">All garages</option>
+                @foreach (var g in _garages ?? Enumerable.Empty<GarageDto>())
+                {
+                    <option value="@g.Id">@g.Name</option>
+                }
+            </select>
+        </div>
+        <div class="col-auto">
+            <label class="form-label mb-1">Status</label>
+            <select class="form-select" @bind="_filterStatusId">
+                <option value="">All statuses</option>
+                @foreach (var s in _statuses)
+                {
+                    <option value="@s.Id">@s.Name</option>
+                }
+            </select>
+        </div>
+        <div class="col-auto">
+            <label class="form-label mb-1">From</label>
+            <input type="date" class="form-control" @bind="_filterFrom" />
+        </div>
+        <div class="col-auto">
+            <label class="form-label mb-1">To</label>
+            <input type="date" class="form-control" @bind="_filterTo" />
+        </div>
+        <div class="col-auto">
+            <button class="btn btn-primary" @onclick="SearchReservationsAsync">
+                <i class="fa-solid fa-magnifying-glass me-1"></i> Search
+            </button>
+        </div>
+    </div>
+
+    @if (_reservations is null)
+    {
+        <p><em>Choose filters and click Search.</em></p>
+    }
+    else if (_reservations.Count == 0)
+    {
+        <div class="alert alert-info">No reservations match those filters.</div>
+    }
+    else
+    {
+        <div class="card">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Reference</th>
+                            <th>When</th>
+                            <th>Garage</th>
+                            <th>Mechanic</th>
+                            <th>Customer</th>
+                            <th>Vehicle</th>
+                            <th>Service</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var r in _reservations)
+                        {
+                            <tr>
+                                <td>@r.ReferenceNumber</td>
+                                <td>@r.StartDate.ToString("ddd dd MMM HH:mm")</td>
+                                <td>@r.GarageName</td>
+                                <td>@r.MechanicName</td>
+                                <td>@r.CustomerName</td>
+                                <td>@r.VehicleRegistration</td>
+                                <td>@r.ServiceTypeName</td>
+                                <td><Shared.StatusBadge StatusName="@r.StatusName" /></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+}
+else if (_tab == "garages")
+{
+    <div class="row g-4">
+        <div class="col-lg-7">
+            <div class="card">
+                <div class="table-responsive">
+                    <table class="table mb-0">
+                        <thead class="table-light"><tr><th>Name</th><th>Street</th><th>Town</th></tr></thead>
+                        <tbody>
+                            @foreach (var g in _garages ?? Enumerable.Empty<GarageDto>())
+                            {
+                                <tr><td>@g.Name</td><td>@g.Street</td><td>@g.Town</td></tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-5">
+            <div class="card p-3">
+                <h5>Add garage</h5>
+                @if (_garageError is not null)
+                {
+                    <div class="alert alert-danger">@_garageError</div>
+                }
+                <div class="mb-2"><label class="form-label mb-1">Name</label><input class="form-control" @bind="_newGarage.Name" /></div>
+                <div class="mb-2"><label class="form-label mb-1">Street</label><input class="form-control" @bind="_newGarage.Street" /></div>
+                <div class="mb-2"><label class="form-label mb-1">Town</label><input class="form-control" @bind="_newGarage.Town" /></div>
+                <button class="btn btn-primary" style="width: fit-content;" @onclick="AddGarageAsync">Add garage</button>
+            </div>
+        </div>
+    </div>
+}
+else if (_tab == "mechanics")
+{
+    <div class="row g-4">
+        <div class="col-lg-7">
+            <div class="card">
+                <div class="table-responsive">
+                    <table class="table mb-0">
+                        <thead class="table-light"><tr><th>Name</th><th>Garage</th><th>Active</th></tr></thead>
+                        <tbody>
+                            @foreach (var m in _mechanics ?? Enumerable.Empty<MechanicDto>())
+                            {
+                                <tr><td>@m.Name</td><td>@m.GarageName</td><td>@(m.IsActive ? "Yes" : "No")</td></tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-5">
+            <div class="card p-3">
+                <h5>Add mechanic</h5>
+                @if (_mechanicError is not null)
+                {
+                    <div class="alert alert-danger">@_mechanicError</div>
+                }
+                <div class="mb-2">
+                    <label class="form-label mb-1">Garage</label>
+                    <select class="form-select" @bind="_newMechanicGarageId">
+                        <option value="">Select...</option>
+                        @foreach (var g in _garages ?? Enumerable.Empty<GarageDto>())
+                        {
+                            <option value="@g.Id">@g.Name</option>
+                        }
+                    </select>
+                </div>
+                <div class="mb-2"><label class="form-label mb-1">Name</label><input class="form-control" @bind="_newMechanicName" /></div>
+                <button class="btn btn-primary" style="width: fit-content;" @onclick="AddMechanicAsync">Add mechanic</button>
+            </div>
+        </div>
+    </div>
+}
+else if (_tab == "servicetypes")
+{
+    <div class="row g-4">
+        <div class="col-lg-7">
+            <div class="card">
+                <div class="table-responsive">
+                    <table class="table mb-0">
+                        <thead class="table-light"><tr><th>Name</th><th>Duration (min)</th><th>Active</th></tr></thead>
+                        <tbody>
+                            @foreach (var s in _serviceTypes ?? Enumerable.Empty<ServiceTypeDto>())
+                            {
+                                <tr><td>@s.Name</td><td>@s.DurationMinutes</td><td>@(s.IsActive ? "Yes" : "No")</td></tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-5">
+            <div class="card p-3">
+                <h5>Add service type</h5>
+                @if (_serviceTypeError is not null)
+                {
+                    <div class="alert alert-danger">@_serviceTypeError</div>
+                }
+                <div class="mb-2"><label class="form-label mb-1">Name</label><input class="form-control" @bind="_newServiceTypeName" /></div>
+                <div class="mb-2"><label class="form-label mb-1">Duration (minutes)</label><input type="number" class="form-control" @bind="_newServiceTypeDuration" /></div>
+                <button class="btn btn-primary" style="width: fit-content;" @onclick="AddServiceTypeAsync">Add service type</button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private string _tab = "reservations";
+    private string ActiveTab(string tab) => _tab == tab ? "active" : "";
+
+    private List<GarageDto>? _garages;
+    private List<MechanicDto>? _mechanics;
+    private List<ServiceTypeDto>? _serviceTypes;
+    private List<RepairStatusDto> _statuses = new();
+
+    private string _filterGarageId = "";
+    private string _filterStatusId = "";
+    private DateTime _filterFrom = DateTime.Today;
+    private DateTime _filterTo = DateTime.Today.AddDays(6);
+    private List<ReservationDto>? _reservations;
+
+    private readonly NewGarageModel _newGarage = new();
+    private string? _garageError;
+
+    private string _newMechanicGarageId = "";
+    private string _newMechanicName = "";
+    private string? _mechanicError;
+
+    private string _newServiceTypeName = "";
+    private int _newServiceTypeDuration = 30;
+    private string? _serviceTypeError;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadReferenceDataAsync();
+    }
+
+    private async Task LoadReferenceDataAsync()
+    {
+        _garages = await Mediator.Send(new GetGaragesQuery());
+        _mechanics = await Mediator.Send(new GetMechanicsQuery());
+        _serviceTypes = await Mediator.Send(new GetServiceTypesQuery());
+        _statuses = await Mediator.Send(new GetRepairStatusesQuery());
+    }
+
+    private async Task SearchReservationsAsync()
+    {
+        int? garageId = int.TryParse(_filterGarageId, out var gId) ? gId : null;
+        int? statusId = int.TryParse(_filterStatusId, out var sId) ? sId : null;
+
+        _reservations = await Mediator.Send(new GetReservationsQuery(
+            garageId,
+            DateOnly.FromDateTime(_filterFrom),
+            DateOnly.FromDateTime(_filterTo),
+            statusId));
+    }
+
+    private async Task AddGarageAsync()
+    {
+        _garageError = null;
+        try
+        {
+            await Mediator.Send(new CreateGarageCommand(_newGarage.Name, _newGarage.Street, _newGarage.Town));
+            _newGarage.Name = _newGarage.Street = _newGarage.Town = "";
+            await LoadReferenceDataAsync();
+        }
+        catch (ValidationException ex)
+        {
+            _garageError = string.Join(" ", ex.Errors.SelectMany(e => e.Value));
+        }
+    }
+
+    private async Task AddMechanicAsync()
+    {
+        _mechanicError = null;
+        if (!int.TryParse(_newMechanicGarageId, out var garageId))
+        {
+            _mechanicError = "Please select a garage.";
+            return;
+        }
+
+        try
+        {
+            await Mediator.Send(new CreateMechanicCommand(garageId, _newMechanicName));
+            _newMechanicName = "";
+            await LoadReferenceDataAsync();
+        }
+        catch (ValidationException ex)
+        {
+            _mechanicError = string.Join(" ", ex.Errors.SelectMany(e => e.Value));
+        }
+    }
+
+    private async Task AddServiceTypeAsync()
+    {
+        _serviceTypeError = null;
+        try
+        {
+            await Mediator.Send(new CreateServiceTypeCommand(_newServiceTypeName, _newServiceTypeDuration));
+            _newServiceTypeName = "";
+            _newServiceTypeDuration = 30;
+            await LoadReferenceDataAsync();
+        }
+        catch (ValidationException ex)
+        {
+            _serviceTypeError = string.Join(" ", ex.Errors.SelectMany(e => e.Value));
+        }
+    }
+
+    private class NewGarageModel
+    {
+        public string Name { get; set; } = "";
+        public string Street { get; set; } = "";
+        public string Town { get; set; } = "";
+    }
+}

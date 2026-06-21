@@ -1,0 +1,286 @@
+@page "/mechanic"
+@inject IMediator Mediator
+@inject AppState AppState
+@implements IDisposable
+@using SMR.Application.Common.Exceptions
+@using SMR.Application.Features.Mechanics
+@using SMR.Application.Features.Reservations
+@using SMR.Application.Features.ServiceTypes
+@using SMR.Domain.Enums
+
+<PageTitle>Mechanic Dashboard</PageTitle>
+
+<h1>Mechanic Dashboard</h1>
+<p class="text-muted">No login yet in this MVP &mdash; pick who you are below to see your jobs (see README "Out of scope").</p>
+
+<div class="row g-2 align-items-end mb-3">
+    <div class="col-auto">
+        <label class="form-label mb-1">Acting as</label>
+        <select class="form-select" @bind="_selectedMechanicId" @bind:after="OnMechanicChangedAsync">
+            <option value="">Select a mechanic...</option>
+            @foreach (var m in _mechanics ?? Enumerable.Empty<MechanicDto>())
+            {
+                <option value="@m.Id">@m.Name (@m.GarageName)</option>
+            }
+        </select>
+    </div>
+    <div class="col-auto">
+        <button class="btn btn-outline-secondary" @onclick="RefreshAsync" disabled="@(AppState.ActingMechanicId is null)">
+            <i class="fa-solid fa-rotate me-1"></i> Refresh
+        </button>
+    </div>
+</div>
+
+@if (AppState.ActingMechanicId is null)
+{
+    <div class="alert alert-info">Select a mechanic above to see today's and tomorrow's jobs.</div>
+}
+else
+{
+    <div class="row g-4">
+        <div class="col-lg-7">
+            <h5>Today &amp; tomorrow</h5>
+            @if (_appointments is null)
+            {
+                <p><em>Loading...</em></p>
+            }
+            else if (_appointments.Count == 0)
+            {
+                <div class="alert alert-info">No appointments scheduled.</div>
+            }
+            else
+            {
+                <div class="card">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>When</th>
+                                    <th>Customer</th>
+                                    <th>Vehicle</th>
+                                    <th>Service</th>
+                                    <th>Status</th>
+                                    <th></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var r in _appointments)
+                                {
+                                    <tr class="reservation-row" @onclick="() => OpenAsync(r.Id)">
+                                        <td>@r.StartDate.ToString("ddd dd MMM HH:mm")</td>
+                                        <td>@r.CustomerName</td>
+                                        <td>@r.VehicleRegistration</td>
+                                        <td>@r.ServiceTypeName</td>
+                                        <td><Shared.StatusBadge StatusName="@r.StatusName" /></td>
+                                        <td><i class="fa-solid fa-chevron-right text-muted"></i></td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            }
+        </div>
+
+        <div class="col-lg-5">
+            @if (_detail is null)
+            {
+                <div class="card p-3 text-muted">Open an appointment to see its details.</div>
+            }
+            else
+            {
+                <div class="card p-3">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <h5 class="mb-0">@_detail.ReferenceNumber</h5>
+                        <Shared.StatusBadge StatusName="@_detail.StatusName" />
+                    </div>
+                    <p class="text-muted mb-2">
+                        @_detail.StartDate.ToString("dddd dd MMM, HH:mm") - @_detail.EndDate.ToString("HH:mm")
+                        &middot; @_detail.GarageName &middot; @_detail.ServiceTypeName (@_detail.DurationMinutes min)
+                    </p>
+
+                    <dl class="row mb-2">
+                        <dt class="col-sm-4">Customer</dt><dd class="col-sm-8">@_detail.Customer.Name</dd>
+                        <dt class="col-sm-4">Phone</dt><dd class="col-sm-8">@_detail.Customer.Phone</dd>
+                        <dt class="col-sm-4">Vehicle</dt><dd class="col-sm-8">@_detail.Customer.VehicleRegistration</dd>
+                    </dl>
+
+                    @if (!string.IsNullOrWhiteSpace(_detail.Description))
+                    {
+                        <div class="mb-3">
+                            <div class="fw-semibold">Customer notes</div>
+                            <div class="text-muted">@_detail.Description</div>
+                        </div>
+                    }
+
+                    <div class="mb-3">
+                        <div class="fw-semibold mb-1">Update status</div>
+                        @{ var nextStatuses = NextStatuses(); }
+                        @foreach (var next in nextStatuses)
+                        {
+                            <button class="btn btn-sm btn-outline-primary me-2 mb-1" @onclick="() => UpdateStatusAsync(next.Id)">
+                                Mark as @next.Name
+                            </button>
+                        }
+                        @if (!nextStatuses.Any())
+                        {
+                            <span class="text-muted">This job is closed out &mdash; no further status changes.</span>
+                        }
+                    </div>
+
+                    <div class="mb-2">
+                        <div class="fw-semibold mb-1">Work notes</div>
+                        @if (_detail.Notes.Count == 0)
+                        {
+                            <p class="text-muted small">No notes yet.</p>
+                        }
+                        else
+                        {
+                            <ul class="list-unstyled small">
+                                @foreach (var note in _detail.Notes)
+                                {
+                                    <li class="mb-2">
+                                        <span class="text-muted">@note.CreatedAtUtc.ToLocalTime().ToString("dd MMM HH:mm")</span>
+                                        &mdash; @note.Note
+                                    </li>
+                                }
+                            </ul>
+                        }
+
+                        <textarea class="form-control mb-2" rows="2" placeholder="Add a work note..." @bind="_newNote"></textarea>
+                        <button class="btn btn-primary btn-sm" @onclick="AddNoteAsync" disabled="@string.IsNullOrWhiteSpace(_newNote)">
+                            <i class="fa-solid fa-plus me-1"></i> Add note
+                        </button>
+                    </div>
+
+                    @if (_detailError is not null)
+                    {
+                        <div class="alert alert-danger mt-2 mb-0">@_detailError</div>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    private List<MechanicDto>? _mechanics;
+    private List<RepairStatusDto> _statuses = new();
+    private string _selectedMechanicId = "";
+
+    private List<ReservationDto>? _appointments;
+    private ReservationDetailDto? _detail;
+    private string _newNote = "";
+    private string? _detailError;
+
+    protected override async Task OnInitializedAsync()
+    {
+        AppState.OnChange += StateHasChangedHandler;
+
+        _mechanics = await Mediator.Send(new GetMechanicsQuery(ActiveOnly: true));
+        _statuses = await Mediator.Send(new GetRepairStatusesQuery());
+
+        if (AppState.ActingMechanicId is not null)
+        {
+            _selectedMechanicId = AppState.ActingMechanicId.Value.ToString();
+            await RefreshAsync();
+        }
+    }
+
+    private async Task OnMechanicChangedAsync()
+    {
+        if (int.TryParse(_selectedMechanicId, out var id))
+        {
+            var mechanic = _mechanics?.FirstOrDefault(m => m.Id == id);
+            AppState.SetActingMechanic(id, mechanic?.Name);
+        }
+        else
+        {
+            AppState.SetActingMechanic(null, null);
+        }
+
+        _detail = null;
+        await RefreshAsync();
+    }
+
+    private async Task RefreshAsync()
+    {
+        if (AppState.ActingMechanicId is null)
+        {
+            _appointments = null;
+            return;
+        }
+
+        var today = DateOnly.FromDateTime(DateTime.Now);
+        _appointments = await Mediator.Send(new GetMechanicAppointmentsQuery(AppState.ActingMechanicId.Value, today, today.AddDays(1)));
+    }
+
+    private async Task OpenAsync(int reservationId)
+    {
+        _detailError = null;
+        _newNote = "";
+        _detail = await Mediator.Send(new GetReservationDetailsQuery(reservationId));
+    }
+
+    private List<RepairStatusDto> NextStatuses()
+    {
+        if (_detail is null)
+        {
+            return new List<RepairStatusDto>();
+        }
+
+        var current = (ReservationStatus)_detail.StatusId;
+        return _statuses
+            .Where(s => s.Id != (int)current && ReservationStatusTransitions.CanTransition(current, (ReservationStatus)s.Id))
+            .ToList();
+    }
+
+    private async Task UpdateStatusAsync(int newStatusId)
+    {
+        if (_detail is null)
+        {
+            return;
+        }
+
+        _detailError = null;
+
+        try
+        {
+            await Mediator.Send(new UpdateReservationStatusCommand(_detail.Id, newStatusId));
+            await OpenAsync(_detail.Id);
+            await RefreshAsync();
+        }
+        catch (ValidationException ex)
+        {
+            _detailError = string.Join(" ", ex.Errors.SelectMany(e => e.Value));
+        }
+    }
+
+    private async Task AddNoteAsync()
+    {
+        if (_detail is null || string.IsNullOrWhiteSpace(_newNote))
+        {
+            return;
+        }
+
+        _detailError = null;
+
+        try
+        {
+            await Mediator.Send(new AddMechanicNoteCommand(_detail.Id, _newNote));
+            _newNote = "";
+            await OpenAsync(_detail.Id);
+        }
+        catch (ValidationException ex)
+        {
+            _detailError = string.Join(" ", ex.Errors.SelectMany(e => e.Value));
+        }
+    }
+
+    private void StateHasChangedHandler() => InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        AppState.OnChange -= StateHasChangedHandler;
+    }
+}

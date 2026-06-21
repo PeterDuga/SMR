@@ -1,0 +1,15 @@
+<span class="status-badge @CssClass">@StatusName</span>
+
+@code {
+    [Parameter, EditorRequired]
+    public string StatusName { get; set; } = string.Empty;
+
+    private string CssClass => StatusName.Replace("-", "").Replace(" ", "").ToLowerInvariant() switch
+    {
+        "scheduled" => "status-scheduled",
+        "inprogress" => "status-inprogress",
+        "completed" => "status-completed",
+        "noshow" => "status-noshow",
+        _ => "status-scheduled"
+    };
+}

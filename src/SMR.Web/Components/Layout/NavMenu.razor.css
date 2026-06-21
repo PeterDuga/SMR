@@ -1,0 +1,26 @@
+.nav-brand {
+    color: #fff;
+    font-size: 1.1rem;
+}
+
+.nav-item {
+    margin-bottom: 0.25rem;
+}
+
+.nav-item ::deep .nav-link {
+    color: #d7dbe7;
+    border-radius: 0.5rem;
+    padding: 0.6rem 0.9rem;
+    display: block;
+}
+
+.nav-item ::deep .nav-link:hover {
+    background-color: rgba(255, 255, 255, 0.08);
+    color: #fff;
+}
+
+.nav-item ::deep a.active {
+    background-color: rgba(255, 255, 255, 0.16);
+    color: #fff;
+    font-weight: 600;
+}

@@ -1,0 +1,52 @@
+
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.8.34330.188
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SMR.Domain", "src\SMR.Domain\SMR.Domain.csproj", "{C9B58757-AC47-4CD4-A334-5F50E7BE1A83}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SMR.Application", "src\SMR.Application\SMR.Application.csproj", "{EA6C8F73-D0A6-4840-BCB9-98EC75812E80}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SMR.Infrastructure", "src\SMR.Infrastructure\SMR.Infrastructure.csproj", "{6ECB3F40-AEFD-4210-9D82-9542877DAF2D}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SMR.Web", "src\SMR.Web\SMR.Web.csproj", "{C15207D1-D43B-472B-8BAD-46B853D15909}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SMR.Application.Tests", "tests\SMR.Application.Tests\SMR.Application.Tests.csproj", "{7E25796A-32C6-4546-9676-601F02DE5182}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "solution-items", "solution-items", "{A1B2C3D4-0001-4A4A-8B8B-000000000001}"
+	ProjectSection(SolutionItems) = preProject
+		README.md = README.md
+		docker-compose.yml = docker-compose.yml
+	EndProjectSection
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{C9B58757-AC47-4CD4-A334-5F50E7BE1A83}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{C9B58757-AC47-4CD4-A334-5F50E7BE1A83}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C9B58757-AC47-4CD4-A334-5F50E7BE1A83}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{C9B58757-AC47-4CD4-A334-5F50E7BE1A83}.Release|Any CPU.Build.0 = Release|Any CPU
+		{EA6C8F73-D0A6-4840-BCB9-98EC75812E80}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{EA6C8F73-D0A6-4840-BCB9-98EC75812E80}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{EA6C8F73-D0A6-4840-BCB9-98EC75812E80}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{EA6C8F73-D0A6-4840-BCB9-98EC75812E80}.Release|Any CPU.Build.0 = Release|Any CPU
+		{6ECB3F40-AEFD-4210-9D82-9542877DAF2D}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{6ECB3F40-AEFD-4210-9D82-9542877DAF2D}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{6ECB3F40-AEFD-4210-9D82-9542877DAF2D}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{6ECB3F40-AEFD-4210-9D82-9542877DAF2D}.Release|Any CPU.Build.0 = Release|Any CPU
+		{C15207D1-D43B-472B-8BAD-46B853D15909}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{C15207D1-D43B-472B-8BAD-46B853D15909}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C15207D1-D43B-472B-8BAD-46B853D15909}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{C15207D1-D43B-472B-8BAD-46B853D15909}.Release|Any CPU.Build.0 = Release|Any CPU
+		{7E25796A-32C6-4546-9676-601F02DE5182}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{7E25796A-32C6-4546-9676-601F02DE5182}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{7E25796A-32C6-4546-9676-601F02DE5182}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{7E25796A-32C6-4546-9676-601F02DE5182}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+EndGlobal
